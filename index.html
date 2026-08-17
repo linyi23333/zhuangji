@@ -1,0 +1,1279 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="装机大师：按预算智能生成 AMD/Intel 装机方案，显卡仅选 NVIDIA，支持 ITX/MATX/ATX，含推荐指数与优缺点分析">
+  <title>装机大师 · 按预算智能配机</title>
+  <style>
+/* ============ 装机大师 样式（深色主题 · 移动优先响应式） ============ */
+:root {
+  --bg: #0b0e14;
+  --panel: #131826;
+  --panel2: #1a2133;
+  --line: #232c42;
+  --text: #e8ecf4;
+  --text-dim: #8b95ad;
+  --accent: #5b8cff;
+  --accent2: #9d6bff;
+  --green: #4ade80;
+  --red: #f87171;
+  --amber: #fbbf24;
+  --star: #ffc24d;
+  --radius: 14px;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+html { scroll-behavior: smooth; }
+
+body {
+  background: radial-gradient(1200px 500px at 20% -10%, #16203a 0%, var(--bg) 55%) fixed, var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  line-height: 1.55;
+  font-size: 15px;
+}
+
+.wrap { max-width: 1180px; margin: 0 auto; padding: 0 14px; }
+
+/* ---------- 顶栏 ---------- */
+.topbar { border-bottom: 1px solid var(--line); background: rgba(11, 14, 20, .8); backdrop-filter: blur(8px); position: sticky; top: 0; z-index: 50; }
+.topbar-in { display: flex; align-items: center; gap: 12px; padding-top: 12px; padding-bottom: 12px; flex-wrap: wrap; }
+.logo { font-size: 22px; font-weight: 800; letter-spacing: .5px;
+  background: linear-gradient(90deg, var(--accent), var(--accent2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.slogan { font-size: 12.5px; color: var(--text-dim); }
+
+/* ---------- 控制面板 ---------- */
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; }
+.controls {
+  display: grid; gap: 16px;
+  grid-template-columns: 1.6fr 1fr 1fr 1fr;
+  margin-top: 16px;
+}
+.ctl label { display: block; font-size: 13px; color: var(--text-dim); margin-bottom: 8px; font-weight: 600; }
+
+.budget-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+#budget {
+  width: 110px; padding: 9px 10px; border-radius: 10px; border: 1px solid var(--line);
+  background: var(--panel2); color: var(--text); font-size: 16px; font-weight: 700; outline: none;
+}
+#budget:focus { border-color: var(--accent); }
+.unit { color: var(--text-dim); font-size: 13px; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chips button {
+  border: 1px solid var(--line); background: var(--panel2); color: var(--text-dim);
+  border-radius: 999px; padding: 5px 12px; font-size: 12.5px; cursor: pointer; transition: all .15s;
+}
+.chips button:hover { color: var(--text); border-color: var(--accent); }
+.chips button.on { background: linear-gradient(90deg, var(--accent), var(--accent2)); color: #fff; border-color: transparent; font-weight: 700; }
+
+#budgetRange { width: 100%; margin-top: 12px; accent-color: var(--accent); }
+.range-labels { display: flex; justify-content: space-between; font-size: 11px; color: var(--text-dim); margin-top: 2px; }
+
+/* 分段选择 */
+.seg { display: inline-flex; background: var(--panel2); border: 1px solid var(--line); border-radius: 12px; padding: 4px; gap: 4px; flex-wrap: wrap; }
+.seg button {
+  border: 0; background: transparent; color: var(--text-dim); padding: 9px 14px;
+  border-radius: 9px; font-size: 13.5px; cursor: pointer; transition: all .15s; font-weight: 600;
+}
+.seg button.on { background: linear-gradient(90deg, var(--accent), var(--accent2)); color: #fff; box-shadow: 0 2px 10px rgba(91, 140, 255, .35); }
+.seg button:not(.on):hover { color: var(--text); }
+.seg .seg-amd.on { background: linear-gradient(90deg, #e63946, #f77f00); box-shadow: 0 2px 10px rgba(230, 57, 70, .35); }
+.seg .seg-intel.on { background: linear-gradient(90deg, #2196f3, #4dd0e1); box-shadow: 0 2px 10px rgba(33, 150, 243, .35); }
+
+/* ---------- 提示条 ---------- */
+.msg {
+  margin-top: 14px; padding: 14px 16px; border-radius: var(--radius);
+  background: rgba(251, 191, 36, .08); border: 1px solid rgba(251, 191, 36, .35); color: var(--amber);
+  font-size: 14px;
+}
+.msg b { font-weight: 800; }
+.hidden { display: none !important; }
+
+/* ---------- 方案卡片 ---------- */
+.grid {
+  display: grid; gap: 16px; margin-top: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr));
+  align-items: start;
+}
+.card {
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+  overflow: hidden; display: flex; flex-direction: column;
+}
+.card-head {
+  padding: 14px 16px; display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;
+  background: linear-gradient(135deg, rgba(91, 140, 255, .12), rgba(157, 107, 255, .12));
+  border-bottom: 1px solid var(--line);
+}
+.card-name { font-size: 17px; font-weight: 800; }
+.card-tag { font-size: 12px; color: var(--text-dim); margin-top: 3px; }
+
+.score-box { text-align: right; flex-shrink: 0; }
+.stars { color: var(--star); font-size: 15px; letter-spacing: 1px; white-space: nowrap; }
+.score-line { font-size: 12.5px; color: var(--text-dim); margin-top: 2px; }
+.score-line b { color: var(--star); font-size: 15px; }
+.level-badge {
+  display: inline-block; margin-top: 5px; padding: 2px 10px; border-radius: 999px;
+  font-size: 11.5px; font-weight: 700; background: rgba(74, 222, 128, .12); color: var(--green);
+  border: 1px solid rgba(74, 222, 128, .35);
+}
+.level-badge.mid { background: rgba(251, 191, 36, .12); color: var(--amber); border-color: rgba(251, 191, 36, .35); }
+.level-badge.low { background: rgba(248, 113, 113, .12); color: var(--red); border-color: rgba(248, 113, 113, .35); }
+
+/* 配件清单 */
+.parts { padding: 6px 16px; }
+.part {
+  display: grid; grid-template-columns: 34px 1fr auto auto; gap: 10px; align-items: center;
+  padding: 9px 0; border-bottom: 1px dashed rgba(35, 44, 66, .8);
+}
+.part:last-child { border-bottom: 0; }
+.pcat { width: 34px; height: 34px; border-radius: 10px; background: var(--panel2); border: 1px solid var(--line);
+  display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; color: var(--accent); }
+.pinfo { min-width: 0; }
+.pname { font-size: 13.5px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pnote { font-size: 11.5px; color: var(--text-dim); margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pprice {
+  font-size: 13.5px; font-weight: 700; color: var(--star); text-align: right;
+  white-space: nowrap; font-variant-numeric: tabular-nums;
+}
+.jlink {
+  font-size: 11px; color: var(--accent); text-decoration: none; border: 1px solid rgba(91, 140, 255, .4);
+  border-radius: 7px; padding: 3px 8px; white-space: nowrap; background: rgba(91, 140, 255, .08);
+}
+.jlink:active { background: rgba(91, 140, 255, .2); }
+
+/* 合计 */
+.totals {
+  display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
+  padding: 12px 16px; background: var(--panel2); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line);
+}
+.totals .t-left { font-size: 13px; color: var(--text-dim); }
+.totals .t-left b { font-size: 19px; color: var(--text); }
+.totals .t-right { font-size: 12.5px; }
+.remain { color: var(--green); font-weight: 700; }
+.over { color: var(--red); font-weight: 700; }
+
+/* 优缺点 */
+.pros-cons { padding: 12px 16px 4px; }
+.pc-title { font-size: 12.5px; font-weight: 800; margin-bottom: 6px; }
+.pc-title.good { color: var(--green); }
+.pc-title.bad { color: var(--red); }
+.pc-list { list-style: none; margin-bottom: 10px; }
+.pc-list li { font-size: 12.5px; color: var(--text-dim); padding: 3px 0 3px 20px; position: relative; }
+.pc-list.good li::before { content: "✓"; position: absolute; left: 0; color: var(--green); font-weight: 800; }
+.pc-list.bad li::before { content: "✕"; position: absolute; left: 0; color: var(--red); font-weight: 800; }
+
+/* 卡片操作 */
+.card-actions { padding: 10px 16px 14px; display: flex; gap: 8px; margin-top: auto; }
+.btn {
+  flex: 1; padding: 10px; border: 0; border-radius: 10px; font-size: 13.5px; font-weight: 700; cursor: pointer;
+  transition: filter .15s;
+}
+.btn:hover { filter: brightness(1.12); }
+.btn:active { transform: scale(.98); }
+.btn-copy { background: linear-gradient(90deg, var(--accent), var(--accent2)); color: #fff; }
+.btn-jd { background: var(--panel2); color: var(--text); border: 1px solid var(--line); text-decoration: none; text-align: center; display: inline-flex; align-items: center; justify-content: center; }
+
+/* ---------- 页脚 ---------- */
+.foot { margin: 22px 0 30px; padding: 14px 16px; border-radius: var(--radius); background: var(--panel); border: 1px solid var(--line); }
+.foot p { font-size: 12px; color: var(--text-dim); margin-bottom: 6px; }
+.foot p:last-child { margin-bottom: 0; }
+.foot a { color: var(--accent); }
+
+/* ---------- Toast ---------- */
+.toast {
+  position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%);
+  background: #1f2937; color: #fff; padding: 10px 20px; border-radius: 999px; font-size: 13.5px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .45); z-index: 99; transition: opacity .25s;
+}
+
+/* ============ 移动端适配（< 880px） ============ */
+@media (max-width: 880px) {
+  .controls { grid-template-columns: 1fr; gap: 14px; }
+  .grid { grid-template-columns: 1fr; }
+  .slogan { width: 100%; }
+}
+@media (max-width: 420px) {
+  body { font-size: 14px; }
+  .part { grid-template-columns: 30px 1fr auto; }
+  .pcat { width: 30px; height: 30px; font-size: 10px; }
+  .jlink { display: none; }            /* 小屏隐藏链接，保持清爽 */
+  .card-tag { white-space: normal; }
+}
+
+</style>
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="wrap topbar-in">
+      <div class="logo">🖥️ 装机大师</div>
+      <div class="slogan">按预算智能配机 · CPU 任选 AMD/Intel · 显卡仅 NVIDIA · 支持 ITX / MATX / ATX</div>
+    </div>
+  </header>
+
+  <main class="wrap">
+
+    <!-- 控制面板 -->
+    <section class="panel controls">
+      <div class="ctl ctl-budget">
+        <label>💰 预算</label>
+        <div class="budget-row">
+          <input type="number" id="budget" min="4000" max="60000" step="500" value="6000" aria-label="预算金额">
+          <span class="unit">元</span>
+          <div class="chips" id="budgetChips"></div>
+        </div>
+        <input type="range" id="budgetRange" min="4000" max="30000" step="500" value="6000" aria-label="预算滑块">
+        <div class="range-labels"><span>¥4000</span><span>¥15000</span><span>¥30000</span></div>
+      </div>
+
+      <div class="ctl">
+        <label>🧠 CPU 品牌</label>
+        <div class="seg" id="brandSeg">
+          <button type="button" data-v="amd" class="on seg-amd">AMD 锐龙</button>
+          <button type="button" data-v="intel" class="seg-intel">Intel 酷睿</button>
+        </div>
+      </div>
+
+      <div class="ctl">
+        <label>🖳 主板规格</label>
+        <div class="seg" id="formSeg">
+          <button type="button" data-v="itx">ITX 迷你</button>
+          <button type="button" data-v="matx" class="on">MATX 主流</button>
+          <button type="button" data-v="atx">ATX 全塔</button>
+        </div>
+      </div>
+
+      <div class="ctl">
+        <label>🎯 主要用途</label>
+        <div class="seg" id="usageSeg">
+          <button type="button" data-v="game" class="on">🎮 游戏</button>
+          <button type="button" data-v="office">💼 办公</button>
+          <button type="button" data-v="prod">⚙️ 生产力</button>
+        </div>
+      </div>
+    </section>
+
+    <div id="msg" class="msg hidden"></div>
+
+    <!-- 方案结果 -->
+    <section id="results" class="grid"></section>
+
+    <footer class="foot">
+      <p>📌 价格说明：所有配件参考价采集自 <a href="https://www.jd.com" target="_blank" rel="noopener">京东</a> / <a href="https://www.tmall.com" target="_blank" rel="noopener">天猫</a> 等电商平台（<span id="dataDate"></span> 行情），
+      电商价格实时波动、大促差价明显，点「京东」可跳转实时比价。</p>
+      <p>⚠️ 2026 年 8 月行情：DRAM/NAND 暴涨（DDR5 16G 已破千元、32G 破两千）、RTX 50 系显卡全线涨价、AMD CPU 在降价、Intel 微涨——本工具已按此行情更新参考价；实际价格以电商实时价为准。</p>
+      <p>本工具仅提供选配参考，不构成购买建议；实际选购请以电商页面参数（显卡长度、电源接口、机箱风道等）为准。</p>
+    </footer>
+
+  </main>
+
+  <div id="toast" class="toast hidden"></div>
+
+<script>
+/* ===== data.js ===== */
+/* ============================================================
+ * 配件数据库 —— 装机大师
+ * 参考价采集自京东 / 天猫等电商平台（2026-08 行情），
+ * 价格由程序统一维护、页面只读展示，
+ * 每个配件都附带"京东"实时比价链接。
+ * perf: 综合性能分（同代相对值，仅用于方案横向比较）
+ * ============================================================ */
+const PC_PARTS = {
+
+  /* ---------------- CPU ---------------- */
+  cpu: [
+    /* ===== AMD ===== */
+    { id: 'r5-5500',   brand: 'amd', name: 'AMD 锐龙5 5500',    socket: 'am4',    ramGen: 'ddr4', tdp: 65,  perf: 92,  price: 479,
+      link: 'AMD 锐龙5 5500 盒装',
+      note: '6核12线程，最便宜的 6 核',
+      pro: ['6 核 12 线程，价格极低', '配 A520/B550 整套成本压到最低'],
+      con: ['三缓减半，游戏性能略弱于 5600', '仅支持 PCIe 3.0 通道'] },
+    { id: 'r5-5600',   brand: 'amd', name: 'AMD 锐龙5 5600',    socket: 'am4',    ramGen: 'ddr4', tdp: 65,  perf: 100, price: 599,
+      link: 'AMD 锐龙5 5600 盒装',
+      note: '6核12线程，AM4 平台入门甜点',
+      pro: ['价格低廉、功耗低，配 B550 主板性价比极高', '主流网游与 1080p 游戏毫无压力'],
+      con: ['AM4 平台已到末期，未来升级 CPU 需连主板内存一起换', '仅支持 DDR4 内存'] },
+    { id: 'r7-5700x',  brand: 'amd', name: 'AMD 锐龙7 5700X',   socket: 'am4',    ramGen: 'ddr4', tdp: 65,  perf: 112, price: 899,
+      link: 'AMD 锐龙7 5700X 盒装',
+      note: '8核16线程，多开与轻度渲染更从容',
+      pro: ['8 核规格，游戏多开、直播、剪片更稳', '65W 低功耗，百元风冷即可压住'],
+      con: ['AM4 平台已到末期，升级空间有限', '仅支持 DDR4 内存'] },
+    { id: 'r7-5800x3d', brand: 'amd', name: 'AMD 锐龙7 5800X3D', socket: 'am4',    ramGen: 'ddr4', tdp: 105, perf: 128, price: 1599,
+      link: 'AMD 锐龙7 5800X3D 盒装',
+      note: '96MB 大三缓，网游特化神 U',
+      pro: ['超大三级缓存，网游帧数表现夸张', '老 AM4 用户的终极升级选择'],
+      con: ['价格偏高，且平台已停产进入清仓期', '不支持超频，仅支持 DDR4'] },
+    { id: 'r5-7500f',  brand: 'amd', name: 'AMD 锐龙5 7500F（散片）', socket: 'am5', ramGen: 'ddr5', tdp: 65,  perf: 116, price: 749,
+      link: 'AMD 锐龙5 7500F',
+      note: '6核12线程无核显，AM5 新平台甜点',
+      pro: ['游戏性能越级，搭配 DDR5 平台未来可升级 9000 系', '65W 功耗，散热成本低'],
+      con: ['无核显，必须搭配独立显卡（本工具本就只配 NVIDIA）', '散片为主，质保走店铺'] },
+    { id: 'r5-9600x',  brand: 'amd', name: 'AMD 锐龙5 9600X',   socket: 'am5',    ramGen: 'ddr5', tdp: 65,  perf: 135, price: 1299,
+      link: 'AMD 锐龙5 9600X 盒装',
+      note: 'Zen5 架构，单核性能强劲',
+      pro: ['Zen5 新架构，单核性能同级领先', 'AM5 平台升级路线长'],
+      con: ['性价比不如 7500F 突出', '盒装溢价，散片更划算'] },
+    { id: 'r7-7700',   brand: 'amd', name: 'AMD 锐龙7 7700',    socket: 'am5',    ramGen: 'ddr5', tdp: 65,  perf: 142, price: 1549,
+      link: 'AMD 锐龙7 7700 盒装',
+      note: '8核16线程，游戏与生产力通吃',
+      pro: ['8 核 16 线程，游戏多开与渲染兼顾', '65W 低功耗，散热压力小'],
+      con: ['与 9600X 价差不大，单核略弱', '无核显版本更便宜，按需选择'] },
+    { id: 'r7-9700x',  brand: 'amd', name: 'AMD 锐龙7 9700X',   socket: 'am5',    ramGen: 'ddr5', tdp: 65,  perf: 156, price: 1799,
+      link: 'AMD 锐龙7 9700X 盒装',
+      note: '8核 Zen5，甜品级全能 U',
+      pro: ['Zen5 8 核，游戏与生产力均衡', '功耗控制出色'],
+      con: ['价格已接近 7800X3D，游戏党可考虑后者'] },
+    { id: 'r7-7800x3d', brand: 'amd', name: 'AMD 锐龙7 7800X3D', socket: 'am5',    ramGen: 'ddr5', tdp: 120, perf: 172, price: 1499,
+      link: 'AMD 锐龙7 7800X3D 盒装',
+      note: '96MB 3D 缓存，游戏神 U 降价后真香',
+      pro: ['游戏性能天花板级别，帧数 1% Low 极稳', '2026 年价格大幅回落，性价比回升'],
+      con: ['多核生产力表现一般', '120W 功耗，需双塔风冷或水冷'] },
+    { id: 'r7-9800x3d', brand: 'amd', name: 'AMD 锐龙7 9800X3D', socket: 'am5',    ramGen: 'ddr5', tdp: 120, perf: 210, price: 2599,
+      link: 'AMD 锐龙7 9800X3D 盒装',
+      note: '新一代 3D 缓存之王，游戏旗舰',
+      pro: ['当前游戏性能王者，4K 也不掉链子', '支持超频，潜力更大'],
+      con: ['价格昂贵', '需搭配较好散热与电源'] },
+    { id: 'r9-9950x',  brand: 'amd', name: 'AMD 锐龙9 9950X',   socket: 'am5',    ramGen: 'ddr5', tdp: 170, perf: 225, price: 3699,
+      link: 'AMD 锐龙9 9950X 盒装',
+      note: '16核32线程，生产力旗舰',
+      pro: ['16 核 32 线程，渲染/编译/剪辑性能爆表', 'AM5 旗舰平台，扩展性强'],
+      con: ['游戏场景用不满全部核心，游戏党不划算', '170W 功耗，需 360 水冷'] },
+
+    /* ===== Intel ===== */
+    { id: 'i3-12100f',  brand: 'intel', name: 'Intel 酷睿 i3-12100F', socket: 'lga1700', ramGen: 'ddr4', tdp: 58,  perf: 72,  price: 499,
+      link: 'Intel i3 12100F 散片',
+      note: '4核8线程，入门装机首选',
+      pro: ['价格极低，配 H610 主板整套成本压到最低', '单核性能不错，办公/网游够用'],
+      con: ['4 核规格，多开与大型 3A 偏弱', '搭配 RTX 4060 以上显卡会有瓶颈'] },
+    { id: 'i5-12400f',  brand: 'intel', name: 'Intel 酷睿 i5-12400F', socket: 'lga1700', ramGen: 'ddr4', tdp: 65,  perf: 96,  price: 699,
+      link: 'Intel i5 12400F 散片',
+      note: '6核12线程，性价比长青树',
+      pro: ['6 核 12 线程，游戏与日常全能', '平台成熟，主板内存便宜'],
+      con: ['不支持超频', '平台后续升级方向有限'] },
+    { id: 'i5-12490f',  brand: 'intel', name: 'Intel 酷睿 i5-12490F', socket: 'lga1700', ramGen: 'ddr4', tdp: 65,  perf: 102, price: 799,
+      link: 'Intel i5 12490F 盒装',
+      note: '中国特供 6 核，三缓加大',
+      pro: ['比 12400F 缓存更大、频率略高', '盒装三年质保'],
+      con: ['与 12400F 差距有限，差价看促销'] },
+    { id: 'i5-13490f',  brand: 'intel', name: 'Intel 酷睿 i5-13490F', socket: 'lga1700', ramGen: 'ddr4', tdp: 65,  perf: 121, price: 1199,
+      link: 'Intel i5 13490F 盒装',
+      note: '中国特供 10 核，网游利器',
+      pro: ['10 核 16 线程，游戏多开都稳', '65W 功耗，风冷轻松压'],
+      con: ['不支持超频，DDR4 平台上限一般'] },
+    { id: 'i5-13600kf', brand: 'intel', name: 'Intel 酷睿 i5-13600KF', socket: 'lga1700', ramGen: 'ddr5', tdp: 125, perf: 152, price: 1699,
+      link: 'Intel i5 13600KF 散片',
+      note: '14核20线程，可超频经典款',
+      pro: ['14 核 20 线程，游戏+生产力全能', '支持超频，潜力大'],
+      con: ['建议更新 BIOS 微码（0x12B+）规避 13/14 代稳定性隐患', '功耗高，需 240 水冷或顶级风冷'] },
+    { id: 'i5-14600kf', brand: 'intel', name: 'Intel 酷睿 i5-14600KF', socket: 'lga1700', ramGen: 'ddr5', tdp: 125, perf: 162, price: 1899,
+      link: 'Intel i5 14600KF 散片',
+      note: '14核20线程，13代微调版',
+      pro: ['默认频率更高，开箱即强', '兼容 B760/Z790 大量主板'],
+      con: ['与 13600KF 性能差距小、价差大，性价比一般', '同上需注意 BIOS 微码'] },
+    { id: 'i7-14700kf', brand: 'intel', name: 'Intel 酷睿 i7-14700KF', socket: 'lga1700', ramGen: 'ddr5', tdp: 125, perf: 190, price: 2499,
+      link: 'Intel i7 14700KF 散片',
+      note: '20核28线程，多核怪兽',
+      pro: ['20 核 28 线程，直播/渲染/多开全能', '游戏性能也属第一梯队'],
+      con: ['满载功耗高，需 360 水冷', '注意 BIOS 微码更新'] },
+    { id: 'i9-14900kf', brand: 'intel', name: 'Intel 酷睿 i9-14900KF', socket: 'lga1700', ramGen: 'ddr5', tdp: 125, perf: 215, price: 3499,
+      link: 'Intel i9 14900KF 散片',
+      note: '24核32线程，LGA1700 旗舰',
+      pro: ['24 核 32 线程，生产力怪兽', '高频内存/超频玩法多'],
+      con: ['功耗极高，对主板供电与散热要求苛刻', '稳定性问题需更新微码+限制功耗墙'] },
+    { id: 'u5-245k',   brand: 'intel', name: 'Intel 酷睿 Ultra 5 245K', socket: 'lga1851', ramGen: 'ddr5', tdp: 125, perf: 150, price: 2099,
+      link: 'Intel Ultra 5 245K 盒装',
+      note: 'Arrow Lake 新平台，能效出色',
+      pro: ['新一代平台，支持 PCIe5.0 / USB4 / 雷电4', '能效比大幅改善，温度低'],
+      con: ['板 U 套装价格偏高', '游戏性能与同价位 14 代互有胜负'] },
+    { id: 'u7-265k',   brand: 'intel', name: 'Intel 酷睿 Ultra 7 265K', socket: 'lga1851', ramGen: 'ddr5', tdp: 125, perf: 182, price: 2799,
+      link: 'Intel Ultra 7 265K 盒装',
+      note: '20核20线程，新平台次旗舰',
+      pro: ['20 核规格，生产力出色', '新平台升级路线长'],
+      con: ['游戏性能对位 14700K，价差看活动', '需搭配 B860/Z890 新主板'] },
+  ],
+
+  /* ---------------- 显卡（仅 NVIDIA） ---------------- */
+  gpu: [
+    { id: 'rtx3050',    name: 'NVIDIA RTX 3050 8G',        tdp: 130, perf: 35,  price: 1499,
+      link: 'RTX 3050 8G 显卡',
+      note: '入门网游卡，1080p 够用',
+      pro: ['N 卡入门唯一解，功耗低、无需大电源', '支持 DLSS 超分辨率，老游戏开光追也能玩'],
+      con: ['性能有限，3A 大作需中低画质', '8GB 显存仅适合 1080p'] },
+    { id: 'rtx4060',    name: 'NVIDIA RTX 4060 8G',        tdp: 115, perf: 85,  price: 2599,
+      link: 'RTX 4060 显卡',
+      note: '1080p 高画质主力卡',
+      pro: ['1080p 高画质通吃，功耗仅 115W', 'DLSS 3 帧生成，流畅度翻倍'],
+      con: ['8GB 显存 + 128bit 位宽，2K 高画质偏紧', '再战三年后需降画质'] },
+    { id: 'rtx5060',    name: 'NVIDIA RTX 5060 8G',        tdp: 145, perf: 95,  price: 3599,
+      link: 'RTX 5060 显卡',
+      note: '2025 甜品新卡，DLSS 4',
+      pro: ['50 系新架构 + DLSS 4，2K 入门体验', '能效比优秀，温度噪音低'],
+      con: ['受 AI 需求推动 8 月全线涨价，较首发溢价明显', '8GB 显存是未来短板'] },
+    { id: 'rtx4060ti',  name: 'NVIDIA RTX 4060 Ti 8G',     tdp: 160, perf: 105, price: 3299,
+      link: 'RTX 4060 Ti 显卡',
+      note: '2K 入门高画质卡',
+      pro: ['2K 高画质流畅，驱动生态成熟', '市场保有量大，兼容性好'],
+      con: ['与 5060 价格接近，规格不占优', '8GB 显存对 AI 绘图偏紧'] },
+    { id: 'rtx5060ti16g', name: 'NVIDIA RTX 5060 Ti 16G',  tdp: 180, perf: 120, price: 4299,
+      link: 'RTX 5060 Ti 16G 显卡',
+      note: '16GB 大显存甜品卡',
+      pro: ['16GB 显存，AI 绘图/剪辑/2K 游戏全兼顾', 'DLSS 4 加持，甜品卡性能越级'],
+      con: ['价格已接近 5070，需盯促销价', '位宽 128bit，4K 力不从心'] },
+    { id: 'rtx5070',    name: 'NVIDIA RTX 5070 12G',       tdp: 250, perf: 165, price: 5699,
+      link: 'RTX 5070 显卡',
+      note: '2K 全高画质旗舰甜点',
+      pro: ['12GB 显存 + DLSS 4，2K 全高画质无压力', '能效比出色，性能接近上代 4070 Ti'],
+      con: ['12GB 显存跑 4K 偏紧', '上市初期价格波动大，关注电商活动'] },
+    { id: 'rtx5070ti',  name: 'NVIDIA RTX 5070 Ti 16G',    tdp: 300, perf: 190, price: 8999,
+      link: 'RTX 5070 Ti 显卡',
+      note: '4K 高画质准旗舰',
+      pro: ['16GB 显存，4K 高画质流畅', '生产力（渲染/AI）与游戏兼得'],
+      con: ['价格受市场供需影响涨幅明显', '300W 功耗需 750W+ 电源'] },
+    { id: 'rtx5080',    name: 'NVIDIA RTX 5080 16G',       tdp: 360, perf: 230, price: 9699,
+      link: 'RTX 5080 显卡',
+      note: '4K 高刷旗舰',
+      pro: ['4K 高刷游戏旗舰之选', '16GB GDDR7 显存，AI 性能强劲'],
+      con: ['功耗 360W，需 850W 金牌电源', '与 5070 Ti 价差小，性价比之争看个人需求'] },
+    { id: 'rtx5090d',   name: 'NVIDIA RTX 5090 D 32G',     tdp: 575, perf: 330, price: 20999,
+      link: 'RTX 5090 D 显卡',
+      note: '消费级性能天花板',
+      pro: ['32GB 显存，4K/8K 与 AI 算力天花板', '一步到位，五年不换卡'],
+      con: ['价格极高，功耗 575W 需 1200W 电源', 'ITX/小机箱基本无缘，需大机箱强散热'] },
+  ],
+
+  /* ---------------- 主板 ---------------- */
+  mb: [
+    /* AM4 */
+    { id: 'a520m',  brand: '华硕/微星', name: 'A520M 主板',        socket: 'am4',    form: 'matx', ramGen: 'ddr4', price: 429,
+      link: 'A520M 主板', note: 'AM4 入门板',
+      con: ['不支持 PCIe 4.0 与 CPU 超频', 'M.2 接口偏少'] },
+    { id: 'b550m',  brand: '华硕/微星', name: 'B550M 主板',        socket: 'am4',    form: 'matx', ramGen: 'ddr4', price: 549,
+      link: 'B550M 主板', note: 'AM4 甜点板',
+      pro: ['支持 PCIe 4.0', '供电足以带动 5800X3D'] },
+    { id: 'b550',   brand: '华硕/技嘉', name: 'B550 大板',         socket: 'am4',    form: 'atx',  ramGen: 'ddr4', price: 649,
+      link: 'B550 主板', note: 'AM4 扩展拉满', pro: ['接口丰富，双 M.2'] },
+    { id: 'b550i',  brand: '华硕/微星', name: 'B550I ITX 主板',    socket: 'am4',    form: 'itx',  ramGen: 'ddr4', price: 899,
+      link: 'B550I ITX 主板', note: 'AM4 迷你板', pro: ['ITX 专用，支持 PCIe4.0'], con: ['ITX 板普遍溢价'] },
+    { id: 'a520i',  brand: '技嘉/微星', name: 'A520I ITX 主板',    socket: 'am4',    form: 'itx',  ramGen: 'ddr4', price: 549,
+      link: 'A520I ITX 主板', note: 'AM4 迷你入门板',
+      con: ['不支持 PCIe 4.0 与超频', '接口精简'] },
+    /* AM5 */
+    { id: 'a620m',  brand: '华硕/技嘉', name: 'A620M 主板',        socket: 'am5',    form: 'matx', ramGen: 'ddr5', price: 499,
+      link: 'A620M 主板', note: 'AM5 入门板',
+      con: ['供电一般，不适合高功耗 CPU', '接口精简'] },
+    { id: 'b650m',  brand: '微星/技嘉', name: 'B650M 主板',        socket: 'am5',    form: 'matx', ramGen: 'ddr5', price: 799,
+      link: 'B650M 主板', note: 'AM5 甜点板',
+      pro: ['支持 DDR5 + PCIe 5.0 通道', '供电足够带 7800X3D/9800X3D'] },
+    { id: 'b650',   brand: '华硕/微星', name: 'B650 大板',         socket: 'am5',    form: 'atx',  ramGen: 'ddr5', price: 949,
+      link: 'B650 主板', note: 'AM5 扩展板', pro: ['接口丰富，双 M.2 + WiFi 可选'] },
+    { id: 'b650i',  brand: '微星/技嘉', name: 'B650I ITX 主板',    socket: 'am5',    form: 'itx',  ramGen: 'ddr5', price: 1199,
+      link: 'B650I ITX 主板', note: 'AM5 迷你板', pro: ['ITX 装机首选，支持 9000 系'], con: ['ITX 板价格明显偏高'] },
+    /* LGA1700 */
+    { id: 'h610m',  brand: '华硕/微星', name: 'H610M 主板',        socket: 'lga1700', form: 'matx', ramGen: 'ddr4', price: 469,
+      link: 'H610M 主板', note: 'LGA1700 入门板',
+      con: ['不支持内存超频（XMP 仍可开）', 'USB/ M.2 接口较少'] },
+    { id: 'h610i',  brand: '华硕/微星', name: 'H610I ITX 主板',    socket: 'lga1700', form: 'itx',  ramGen: 'ddr4', price: 599,
+      link: 'H610I ITX 主板', note: 'LGA1700 迷你入门板',
+      con: ['不支持内存超频', '接口较少'] },
+    { id: 'b760m-d4', brand: '华硕/微星', name: 'B760M 主板（DDR4）', socket: 'lga1700', form: 'matx', ramGen: 'ddr4', price: 549,
+      link: 'B760M DDR4 主板', note: 'DDR4 甜点板',
+      pro: ['支持内存超频，DDR4 版更省钱'] },
+    { id: 'b760-d4', brand: '华硕/技嘉', name: 'B760 大板（DDR4）',   socket: 'lga1700', form: 'atx',  ramGen: 'ddr4', price: 799,
+      link: 'B760 DDR4 主板', note: 'DDR4 大板',
+      pro: ['大板扩展接口丰富，DDR4 平台也能用大机箱'] },
+    { id: 'b760m-d5', brand: '微星/技嘉', name: 'B760M 主板（DDR5）', socket: 'lga1700', form: 'matx', ramGen: 'ddr5', price: 699,
+      link: 'B760M DDR5 主板', note: 'DDR5 甜点板',
+      pro: ['支持 DDR5 高频内存，性价比均衡'] },
+    { id: 'b760',   brand: '华硕/技嘉', name: 'B760 大板（DDR5）', socket: 'lga1700', form: 'atx',  ramGen: 'ddr5', price: 899,
+      link: 'B760 主板', note: 'LGA1700 扩展板', pro: ['接口丰富，适合大机箱'] },
+    { id: 'b760i',  brand: '微星/技嘉', name: 'B760I ITX 主板',    socket: 'lga1700', form: 'itx',  ramGen: 'ddr5', price: 999,
+      link: 'B760I ITX 主板', note: 'LGA1700 迷你板', pro: ['ITX 装机主流选择'], con: ['ITX 板普遍溢价'] },
+    { id: 'z790',   brand: '华硕/微星', name: 'Z790 大板',         socket: 'lga1700', form: 'atx',  ramGen: 'ddr5', price: 1299,
+      link: 'Z790 主板', note: '可超频旗舰板',
+      pro: ['支持 CPU 超频，供电与扩展拉满'] },
+    /* LGA1851 */
+    { id: 'b860m',  brand: '华硕/技嘉', name: 'B860M 主板',        socket: 'lga1851', form: 'matx', ramGen: 'ddr5', price: 899,
+      link: 'B860M 主板', note: 'Arrow Lake 甜点板',
+      pro: ['新平台，支持 PCIe5.0 / USB4', '供电充足'] },
+    { id: 'b860i',  brand: '华硕/技嘉', name: 'B860I ITX 主板',    socket: 'lga1851', form: 'itx',  ramGen: 'ddr5', price: 1199,
+      link: 'B860I ITX 主板', note: 'Arrow Lake 迷你板', pro: ['ITX 新平台选择'], con: ['价格偏高'] },
+    { id: 'z890',   brand: '华硕/微星', name: 'Z890 大板',         socket: 'lga1851', form: 'atx',  ramGen: 'ddr5', price: 1699,
+      link: 'Z890 主板', note: '可超频旗舰板', pro: ['支持超频，接口最全'] },
+  ],
+
+  /* ---------------- 内存（2026 年 DRAM 全球涨价潮，价格已大幅上调） ---------------- */
+  ram: [
+    { id: 'ddr4-16g', gen: 'ddr4', size: '16g', name: 'DDR4 3200 16GB（8G×2）', price: 599,
+      link: 'DDR4 3200 16G 内存', note:  '受涨价潮影响，DDR4 16G 已从 200 涨到 600 元档' },
+    { id: 'ddr4-32g', gen: 'ddr4', size: '32g', name: 'DDR4 3600 32GB（16G×2）', price: 999,
+      link: 'DDR4 3600 32G 内存', note: 'DDR4 性价比回归，32G 千元档' },
+    { id: 'ddr5-16g', gen: 'ddr5', size: '16g', name: 'DDR5 5600 16GB（单条）', price: 1499,
+      link: 'DDR5 16G 内存', note:  '16G 单条也已破千元，DDR5 平台门槛陡增' },
+    { id: 'ddr5-32g', gen: 'ddr5', size: '32g', name: 'DDR5 6000 32GB（16G×2）', price: 2499,
+      link: 'DDR5 6000 32G 内存', note:  '海力士颗粒，价格已破两千，仍是主流容量' },
+    { id: 'ddr5-64g', gen: 'ddr5', size: '64g', name: 'DDR5 6000 64GB（32G×2）', price: 6999,
+      link: 'DDR5 6000 64G 内存', note:  '大容量生产力专用，高频套条已近万元' },
+  ],
+
+  /* ---------------- 硬盘（SSD 同步涨价，NAND 价格创新高） ---------------- */
+  ssd: [
+    { id: 'ssd512',  cap: 512,  name: '致态 TiPlus5000 512G（PCIe3.0）', price: 599,
+      link: '致态 TiPlus5000 512G', note: '国产原厂颗粒，涨价后仍是入门首选' },
+    { id: 'ssd1t',   cap: 1024, name: '致态 TiPlus7100 1TB（PCIe4.0）',  price: 1099,
+      link: '致态 TiPlus7100 1TB', note: 'PCIe4.0 主流之选，价格已翻倍' },
+    { id: 'ssd1t-pro', cap: 1024, name: '三星 990 PRO 1TB（旗舰）',      price: 1399,
+      link: '三星 990 PRO 1TB', note: '旗舰性能，三星涨价幅度更大' },
+    { id: 'ssd2t',   cap: 2048, name: '致态 TiPlus7100 2TB（PCIe4.0）',  price: 1899,
+      link: '致态 TiPlus7100 2TB', note: '2TB 大容量，每 GB 性价比仍最高' },
+  ],
+
+  /* ---------------- 电源 ---------------- */
+  psu: [
+    { id: 'psu400',  watt: 400,  name: '长城/航嘉 400W 电源',      price: 199, link: '400W 电源', note: '入门平台够用' },
+    { id: 'psu500',  watt: 500,  name: '500W 铜牌电源',            price: 259, link: '500W 电源', note: '4060 级别稳妥' },
+    { id: 'psu550',  watt: 550,  name: '550W 铜牌电源',            price: 299, link: '550W 电源', note: '4060 Ti 级别稳妥' },
+    { id: 'psu650',  watt: 650,  name: '650W 金牌全模组',          price: 469, link: '650W 金牌电源', note: '5070 级别稳妥' },
+    { id: 'psu750',  watt: 750,  name: '750W 金牌全模组',          price: 519, link: '750W 金牌电源', note: '5070 Ti 级别稳妥' },
+    { id: 'psu850',  watt: 850,  name: '850W 金牌全模组（ATX3.1）', price: 569, link: '850W 金牌电源', note: '5080 级别稳妥，原生 12VHPWR' },
+    { id: 'psu1000', watt: 1000, name: '1000W 金牌全模组（ATX3.1）', price: 799, link: '1000W 金牌电源', note: '高端平台一步到位' },
+    { id: 'psu1200', watt: 1200, name: '1200W 金牌全模组',         price: 999, link: '1200W 电源', note: '5090D 级别必需' },
+  ],
+
+  /* ---------------- 机箱 ---------------- */
+  case: [
+    { id: 'case-matx-basic',  form: 'matx', name: '玩嘉罗宾/先马平头哥（MATX）', price: 119, coolers: null,
+      link: 'MATX 机箱', note: '百元入门，够用就好' },
+    { id: 'case-matx-mid',    form: 'matx', name: '乔思伯 D31（MATX）',          price: 249, coolers: null,
+      link: '乔思伯 D31 机箱', note: '网红款，支持 360 水冷与副屏玩法' },
+    { id: 'case-matx-high',   form: 'matx', name: '联力 207（MATX 高配）',       price: 349, coolers: null,
+      link: '联力 207 机箱', note: '风道优秀，做工用料好' },
+    { id: 'case-atx-basic',   form: 'atx',  name: '百元 ATX 中塔机箱',           price: 159, coolers: null,
+      link: 'ATX 机箱', note: '大空间，散热无压力' },
+    { id: 'case-atx-mid',     form: 'atx',  name: '安钛克 P20C（ATX）',          price: 259, coolers: null,
+      link: '安钛克 P20C 机箱', note: '经典中塔，风道优秀' },
+    { id: 'case-atx-high',    form: 'atx',  name: '联力 216（ATX 高配）',        price: 449, coolers: null,
+      link: '联力 216 机箱', note: '顶级风道与做工，自带大风扇' },
+    { id: 'case-itx-s400',    form: 'itx',  name: '闪鳞 S400（ITX）',            price: 219, coolers: ['low', 'single', 'aio240'],
+      link: '闪鳞 S400 机箱', note: '7.5L 小巧，支持 240 水冷' },
+    { id: 'case-itx-c28',     form: 'itx',  name: '机械大师 C28（ITX）',         price: 399, coolers: ['low', 'single', 'dual', 'aio240'],
+      link: '机械大师 C28 机箱', note: '17L 支持大散热与长显卡' },
+    { id: 'case-itx-nr200',   form: 'itx',  name: '酷冷至尊 NR200（ITX）',       price: 429, coolers: ['low', 'single', 'dual', 'aio240'],
+      link: '酷冷 NR200 机箱', note: '经典 18L，散热兼容性最好的 ITX 之一' },
+  ],
+
+  /* ---------------- 散热器 ---------------- */
+  cooler: [
+    { id: 'cooler-single', type: 'single',  name: '利民 AX120R SE 单塔风冷', tdpCap: 100, price: 79,
+      link: '利民 AX120R SE', note: '65W 级别 CPU 首选' },
+    { id: 'cooler-low',    type: 'low',     name: '利民 AX90 下压式风冷（ITX）', tdpCap: 90, price: 129,
+      link: '利民 AX90 下压风冷', note: 'ITX 小机箱专用' },
+    { id: 'cooler-dual',   type: 'dual',    name: '利民 PA120 双塔风冷',       tdpCap: 200, price: 159,
+      link: '利民 PA120 双塔', note: '200W 级别通吃，性价比高' },
+    { id: 'cooler-240',    type: 'aio240',  name: '240mm 一体式水冷',         tdpCap: 250, price: 349,
+      link: '240 水冷', note: 'K 系 / X3D 稳妥之选' },
+    { id: 'cooler-360',    type: 'aio360',  name: '360mm 一体式水冷',         tdpCap: 320, price: 479,
+      link: '360 水冷', note: '旗舰 CPU 必备，压 14900KF/9950X' },
+  ],
+};
+
+/* 元数据：价格说明 */
+const DATA_META = {
+  updated: '2026-08',
+  source: '京东 / 天猫等电商平台参考价，实际以电商实时价格为准',
+  note: '2026 年 8 月行情：DRAM/NAND 暴涨（DDR5 16G 破千元、32G 破两千）、RTX 50 系显卡全线涨价、AMD CPU 降价、Intel 微涨；价格以电商实时为准',
+  minBudget: 4200,
+};
+
+/* ===== engine.js ===== */
+/* ============================================================
+ * 装机引擎 —— 纯逻辑模块（不依赖 DOM，可在 Node 中直接测试）
+ * 根据预算 / CPU 品牌 / 主板规格 / 用途 生成 3 套装机方案，
+ * 每套方案包含：配件清单、合计价格、推荐指数、优缺点。
+ * ============================================================ */
+const Engine = (function () {
+
+  /* ---------- 预算分配权重（按用途） ---------- */
+  const USAGE_W = {
+    game:   { cpu: 0.24, gpu: 0.36, mb: 0.09, ram: 0.08, ssd: 0.07, psu: 0.06, case: 0.04, cooler: 0.06 },
+    office: { cpu: 0.32, gpu: 0.18, mb: 0.10, ram: 0.09, ssd: 0.09, psu: 0.06, case: 0.04, cooler: 0.06 },
+    prod:   { cpu: 0.28, gpu: 0.28, mb: 0.10, ram: 0.10, ssd: 0.08, psu: 0.07, case: 0.04, cooler: 0.05 },
+  };
+
+  /* ---------- 方案风格调节系数 ---------- */
+  const PRESET_M = {
+    value:       { cpu: 0.90, gpu: 1.15, mb: 0.85, ram: 0.90, ssd: 0.90, psu: 0.90, case: 0.70, cooler: 0.80 },
+    balanced:    { cpu: 1.00, gpu: 1.00, mb: 1.00, ram: 1.00, ssd: 1.00, psu: 1.00, case: 1.00, cooler: 1.00 },
+    performance: { cpu: 1.15, gpu: 1.10, mb: 1.05, ram: 1.00, ssd: 1.00, psu: 1.10, case: 0.90, cooler: 1.20 },
+  };
+
+  /* ---------- 机箱规格调节系数（ITX 配件溢价） ---------- */
+  const FORM_M = {
+    itx:  { mb: 1.50, case: 1.60, cooler: 1.30 },
+    matx: { mb: 1.05 },
+    atx:  {},
+  };
+
+  /* ---------- 三套方案定义 ---------- */
+  const PRESETS = [
+    { key: 'value',       name: '性价比首选', tag: '把钱花在 CPU / 显卡上，压缩周边成本，同价位性能释放最猛' },
+    { key: 'balanced',    name: '均衡主力',   tag: '性能、用料、扩展性均衡，大多数玩家的闭眼方案' },
+    { key: 'performance', name: '性能拉满',   tag: '预算内优先堆性能，CPU / 显卡规格拉满，旗舰体验' },
+  ];
+
+  /* 用途 → CPU/GPU 性能计权（用于推荐指数） */
+  const PERF_W = {
+    game:   { cpu: 0.35, gpu: 0.65 },
+    office: { cpu: 0.70, gpu: 0.30 },
+    prod:   { cpu: 0.55, gpu: 0.45 },
+  };
+
+  const CATS = ['cpu', 'gpu', 'mb', 'ram', 'ssd', 'psu', 'case', 'cooler'];
+  const CAT_ICON = { cpu: 'CPU', gpu: '显卡', mb: '主板', ram: '内存', ssd: '硬盘', psu: '电源', case: '机箱', cooler: '散热' };
+
+  /* 板型匹配：用户选择什么规格，就出什么规格（ITX 主板+ITX 机箱 / MATX / ATX 严格对应） */
+  function formOk(partForm, targetForm) {
+    return partForm === targetForm;
+  }
+
+  /* 选件：在候选里挑"最接近目标价"的（同价位倾向更高性能） */
+  function pickNearest(cands, target, hasPerf) {
+    if (!cands || !cands.length) return null;
+    let pool = cands.filter(c => c.price <= target * 1.3);
+    if (!pool.length) pool = [cands.reduce((a, b) => (a.price <= b.price ? a : b))];
+    let best = null, bestCost = Infinity;
+    for (const c of pool) {
+      const cost = Math.abs(c.price - target) - (hasPerf && c.perf ? c.perf * 0.4 : 0);
+      if (cost < bestCost) { bestCost = cost; best = c; }
+    }
+    return best;
+  }
+
+  /* 依据预算与用途决定内存容量 / 硬盘容量（2026-08 涨价后门槛再上调） */
+  function ramSizeFor(budget, usage) {
+    if (budget >= 20000 && usage === 'prod') return '64g';
+    if (budget >= 12000) return '32g';
+    return '16g';
+  }
+  function ssdCapFor(budget, usage) {
+    if (budget >= 20000 || (usage === 'prod' && budget >= 15000)) return 2048;
+    if (budget >= 8000) return 1024;
+    return 512;
+  }
+
+  /* 散热器选择 */
+  function pickCooler(cands, cpu, caze, target, presetKey) {
+    const need = cpu.tdp * 1.2;
+    let pool = cands.filter(co =>
+      co.tdpCap >= need &&
+      (!caze.coolers || caze.coolers.includes(co.type)) &&
+      (caze.form === 'itx' || co.type !== 'low') &&                 // 下压式只给 ITX 机箱用
+      (cpu.tdp >= 105 || !co.type.startsWith('aio')) // 低功耗 CPU 不配水冷，风冷足够
+    );
+    if (!pool.length) return null;
+    // 性能拉满：高功耗 CPU 优先水冷
+    if (presetKey === 'performance' && cpu.tdp >= 105) {
+      const aio = pool.filter(co => co.type === 'aio240' || co.type === 'aio360');
+      if (aio.length) pool = aio;
+    }
+    return pickNearest(pool, target, false);
+  }
+
+  /* 当前选择下某类目的全部兼容候选（用于升降级） */
+  function candidateList(cat, sel, opts) {
+    const P = PC_PARTS;
+    switch (cat) {
+      case 'cpu':    return P.cpu.filter(c => c.brand === opts.cpuBrand);
+      case 'gpu':    return P.gpu.slice();
+      case 'mb':     return P.mb.filter(m => m.socket === sel.cpu.socket && m.ramGen === sel.cpu.ramGen && formOk(m.form, opts.form));
+      case 'ram':    return P.ram.filter(r => r.gen === sel.cpu.ramGen && parseInt(r.size) >= 16);
+      case 'ssd':    return P.ssd.slice();
+      case 'psu':    return P.psu.slice();
+      case 'case':   return P.case.filter(c => formOk(c.form, opts.form) && (!opts.form || opts.form !== 'itx' || c.form === 'itx'));
+      case 'cooler': return P.cooler.filter(co =>
+        (!sel.case.coolers || sel.case.coolers.includes(co.type)) &&
+        (sel.case.form === 'itx' || co.type !== 'low') &&
+        (sel.cpu.tdp >= 105 || !co.type.startsWith('aio'))); // 低功耗 CPU 不配水冷
+      default:       return [];
+    }
+  }
+
+  /* 整套配置完整校验（任何换件后调用，保证平台/板型/供电/散热全兼容） */
+  function validateSel(sel, opts) {
+    if (CATS.some(c => !sel[c])) return false;
+    const p = sel;
+    if (p.cpu.brand !== opts.cpuBrand) return false;
+    if (p.mb.socket !== p.cpu.socket || p.mb.ramGen !== p.cpu.ramGen || p.mb.form !== opts.form) return false;
+    if (p.ram.gen !== p.cpu.ramGen || parseInt(p.ram.size) < 16) return false;
+    if (p.case.form !== opts.form) return false;
+    if (p.ssd.cap < 512) return false;
+    if (p.psu.watt < (p.cpu.tdp + p.gpu.tdp) * 1.5) return false;
+    if (p.cooler.tdpCap < p.cpu.tdp * 1.2) return false;
+    if (p.case.coolers && !p.case.coolers.includes(p.cooler.type)) return false;
+    if (p.case.form === 'itx' && p.gpu.tdp > 250) return false; // ITX 塞不下顶级卡
+    return true;
+  }
+
+  /* 升配：预算有富余时，按优先级升级（显卡 > CPU > 内存 > 硬盘 > 散热 > 主板 > 机箱 > 电源） */
+  function upgradePass(sel, budget, opts) {
+    const priority = ['gpu', 'cpu', 'ram', 'ssd', 'cooler', 'mb', 'case', 'psu'];
+    for (let i = 0; i < 8; i++) {
+      let total = totalOf(sel);
+      const headroom = budget - total;
+      if (headroom < 150) break;
+      let done = false;
+      for (const cat of priority) {
+        const cur = sel[cat];
+        const pool = candidateList(cat, sel, opts).filter(c => c.price > cur.price && c.price - cur.price <= headroom);
+        if (!pool.length) continue;
+        pool.sort((a, b) => {
+          const ga = (a.perf || 0) - (cur.perf || 0);
+          const gb = (b.perf || 0) - (cur.perf || 0);
+          return (gb / (b.price - cur.price)) - (ga / (a.price - cur.price));
+        });
+        for (const next of pool) {
+          const trial = Object.assign({}, sel, { [cat]: next });
+          if (validateSel(trial, opts)) { sel[cat] = next; done = true; break; }
+        }
+        if (done) break;
+      }
+      if (!done) break;
+    }
+    return sel;
+  }
+
+  /* 降配：超预算时按"先砍周边、后砍核心"的顺序降级，每次换件后整套校验 */
+  function downgradePass(sel, budget, opts) {
+    const order = ['case', 'cooler', 'ssd', 'ram', 'psu', 'mb', 'cpu', 'gpu'];
+    for (let i = 0; i < 15; i++) {
+      let total = totalOf(sel);
+      if (total <= budget) break;
+      let done = false;
+      for (const cat of order) {
+        const cur = sel[cat];
+        const pool = candidateList(cat, sel, opts).filter(c => c.price < cur.price);
+        pool.sort((a, b) => b.price - a.price); // 优先换"最接近"的便宜款
+        for (const next of pool) {
+          if (cat === 'cpu' && (next.socket !== cur.socket || next.ramGen !== cur.ramGen)) {
+            // CPU 换了插槽或内存代数：同步重选最便宜的同平台主板与内存
+            const mbPool = PC_PARTS.mb.filter(m =>
+              m.socket === next.socket && m.ramGen === next.ramGen && formOk(m.form, opts.form));
+            const ramPool = PC_PARTS.ram.filter(r => r.gen === next.ramGen && parseInt(r.size) >= 16);
+            if (!mbPool.length || !ramPool.length) continue;
+            const trial = Object.assign({}, sel, {
+              cpu: next,
+              mb: mbPool.reduce((a, b) => (a.price <= b.price ? a : b)),
+              ram: ramPool.reduce((a, b) => (a.price <= b.price ? a : b)),
+            });
+            if (!validateSel(trial, opts)) continue;
+            sel.cpu = next; sel.mb = trial.mb; sel.ram = trial.ram;
+          } else {
+            const trial = Object.assign({}, sel, { [cat]: next });
+            if (!validateSel(trial, opts)) continue;
+            sel[cat] = next;
+          }
+          done = true; break;
+        }
+        if (done) break;
+      }
+      if (!done) break;
+    }
+    return sel;
+  }
+
+  function totalOf(sel) { return CATS.reduce((s, c) => s + (sel[c] ? sel[c].price : 0), 0); }
+
+  /* ---------- 推荐指数 ---------- */
+  function computeScore(cfg, opts, bestRatio) {
+    const pw = PERF_W[opts.usage];
+    const perf = cfg.parts.cpu.perf * pw.cpu + cfg.parts.gpu.perf * pw.gpu;
+    const total = cfg.total;
+    const ratio = perf / total;
+
+    // 1) 性价比分（相对三套方案中最优值归一）
+    const pv = 50 + 50 * Math.min(1, ratio / (bestRatio || ratio));
+
+    // 2) 均衡分：各配件实际占比与理想占比的偏离
+    const w = weightsFor(opts, cfg.presetKey);
+    let balPenalty = 0;
+    for (const cat of CATS) {
+      const ideal = w[cat];
+      const share = (cfg.parts[cat] ? cfg.parts[cat].price : 0) / total;
+      balPenalty += Math.min(25, 50 * Math.abs(share - ideal) / ideal);
+    }
+    const bal = 100 - balPenalty;
+
+    // 3) 升级潜力分
+    let upg = 0;
+    const socket = cfg.parts.cpu.socket;
+    upg += socket === 'am5' ? 10 : socket === 'lga1851' ? 10 : socket === 'lga1700' ? 6 : 3;   // 平台
+    upg += cfg.parts.cpu.ramGen === 'ddr5' ? 5 : 2;                                            // 内存代数
+    const need = (cfg.parts.cpu.tdp + cfg.parts.gpu.tdp) * 1.5;
+    const margin = (cfg.parts.psu.watt - need) / need;
+    upg += margin >= 0.5 ? 5 : margin >= 0.3 ? 3 : margin >= 0.15 ? 1 : 0;                     // 电源余量
+    upg += cfg.parts.ssd.cap >= 1024 ? 2 : 0;                                                  // 硬盘容量
+    upg += opts.form === 'atx' ? 4 : opts.form === 'matx' ? 3 : 2;                             // 扩展性
+    const upgScore = upg / 26 * 100;
+
+    // 4) 兼容性分
+    let compat = 100;
+    if (margin < 0.25) compat -= 30;
+    if (cfg.parts.ram.size === '16g' && opts.usage === 'game') compat -= 12;
+    if (cfg.parts.ssd.cap === 512 && opts.usage === 'prod') compat -= 10;
+    if (opts.form === 'itx' && cfg.parts.gpu.tdp > 250) compat -= 25;
+    if (cfg.parts.cpu.tdp >= 120 && cfg.parts.cooler.type === 'single') compat -= 15;
+
+    const score = Math.round(0.42 * pv + 0.24 * bal + 0.18 * upgScore + 0.16 * compat);
+    return { score, stars: starsOf(score), level: levelOf(score), ratio, pv, bal, upg: upgScore, compat };
+  }
+
+  function starsOf(s) {
+    if (s >= 88) return 5; if (s >= 78) return 4.5; if (s >= 68) return 4;
+    if (s >= 58) return 3.5; if (s >= 45) return 3; return 2.5;
+  }
+  function levelOf(s) {
+    if (s >= 88) return '强烈推荐'; if (s >= 78) return '值得推荐'; if (s >= 68) return '推荐';
+    if (s >= 58) return '性价比一般'; if (s >= 45) return '勉强够用'; return '不推荐';
+  }
+
+  /* 综合权重（用途 × 方案风格 × 板型）归一化 */
+  function weightsFor(opts, presetKey) {
+    const base = USAGE_W[opts.usage];
+    const pm = PRESET_M[presetKey];
+    const fm = FORM_M[opts.form] || {};
+    const w = {};
+    let sum = 0;
+    for (const cat of CATS) {
+      w[cat] = base[cat] * (pm[cat] || 1) * (fm[cat] || 1);
+      sum += w[cat];
+    }
+    for (const cat of CATS) w[cat] /= sum;
+    return w;
+  }
+
+  function targetOf(budget, opts, presetKey, cat) {
+    return budget * weightsFor(opts, presetKey)[cat];
+  }
+
+  /* ---------- 优缺点生成 ---------- */
+  function buildProsCons(cfg, opts) {
+    const p = cfg.parts;
+    const pros = [], cons = [];
+    const pushP = (t) => { if (t && !pros.includes(t)) pros.push(t); };
+    const pushC = (t) => { if (t && !cons.includes(t)) cons.push(t); };
+
+    (p.cpu.pro || []).slice(0, 2).forEach(pushP);
+    (p.gpu.pro || []).slice(0, 2).forEach(pushP);
+    (p.mb.pro || []).slice(0, 1).forEach(pushP);
+
+    const socket = p.cpu.socket;
+    if (socket === 'am5') pushP('AM5 平台生命周期长，未来可直升 9000 系 / 9800X3D');
+    if (socket === 'lga1851') pushP('Arrow Lake 新平台，支持 PCIe5.0 / USB4 / 雷电4');
+    if (socket === 'lga1700') pushP('LGA1700 平台成熟，主板内存选择多、价格实惠');
+    if (socket === 'am4') pushC('AM4 平台已到生命周期末期，未来升级 CPU 需换主板+内存');
+
+    if (p.cpu.ramGen === 'ddr5') pushP('DDR5 高频内存，带宽优势明显');
+    else pushP('DDR4 内存便宜，整机成本更低');
+
+    if (opts.form === 'itx') {
+      pushP('机箱小巧不占桌面，颜值在线，可轻松放进背包/桌面角落');
+      pushC('ITX 装机难度高、散热空间小、配件溢价明显');
+    } else if (opts.form === 'matx') {
+      pushP('MATX 兼顾体积与扩展，机箱选择最多，兼容性最好');
+    } else {
+      pushP('ATX 机箱空间充裕，散热与扩展性最佳，装机最轻松');
+    }
+
+    const need = (p.cpu.tdp + p.gpu.tdp) * 1.5;
+    const margin = (p.psu.watt - need) / need;
+    if (margin >= 0.4) pushP('电源余量充足，后续升级显卡 / CPU 更从容');
+
+    if (p.ssd.cap >= 2048) pushP('2TB 大容量存储，3A 游戏库 / 素材随便放');
+    if (cfg.presetKey === 'value') pushP('同价位性能释放到位，把钱花在刀刃上');
+    if (cfg.presetKey === 'performance') pushP('预算内性能最大化，旗舰级游戏体验');
+
+    /* 缺点 */
+    (p.cpu.con || []).slice(0, 2).forEach(pushC);
+    (p.gpu.con || []).slice(0, 2).forEach(pushC);
+    (p.mb.con || []).slice(0, 1).forEach(pushC);
+
+    if (opts.budget < 4500) pushC('预算有限，整体规格入门，后续升级空间小');
+    if (p.gpu.id === 'rtx3050') pushC('显卡定位入门，3A 大作需降低画质运行');
+    if (p.ram.size === '16g' && opts.usage === 'game') pushC('16GB 内存玩大型 3A 够用，多开 / 生产力场景偏紧');
+    if (p.ssd.cap === 512) pushC('512GB 容量偏小，大型游戏装不下几个');
+    if (socket === 'lga1700' && /kf|k$/i.test(p.cpu.id)) pushC('13/14 代酷睿建议更新主板 BIOS 微码（0x12B+），规避稳定性隐患');
+    if (p.gpu.id === 'rtx5090d') pushC('整机功耗高，请务必确认机箱风道与电源规格');
+    if (opts.form === 'itx' && p.gpu.tdp > 250) pushC('ITX 机箱塞入高端显卡需仔细核对长度与电源规格');
+    if (p.psu.watt >= 1000 && opts.form === 'itx') pushC('ITX 机箱需 SFX 规格电源，同瓦数价格更高');
+
+    return { pros: pros.slice(0, 7), cons: cons.slice(0, 6) };
+  }
+
+  /* ---------- 生成单套方案 ---------- */
+  function buildConfig(budget, opts, preset) {
+    const w = weightsFor(opts, preset.key);
+    const sel = {};
+
+    // 1) 先定 CPU / GPU（受预算上限约束）
+    const cpuPool = PC_PARTS.cpu.filter(c => c.brand === opts.cpuBrand);
+    sel.cpu = pickNearest(cpuPool, budget * w.cpu, true);
+    sel.gpu = pickNearest(PC_PARTS.gpu, budget * w.gpu, true);
+    if (!sel.cpu || !sel.gpu) return null;
+
+    // 2) 主板（跟随 CPU 插槽 + 板型 + 内存代数）
+    const mbPool = PC_PARTS.mb.filter(m =>
+      m.socket === sel.cpu.socket && m.ramGen === sel.cpu.ramGen && formOk(m.form, opts.form));
+    sel.mb = pickNearest(mbPool, budget * w.mb, false);
+    if (!sel.mb) return null;
+
+    // 3) 内存 / 硬盘（按用途定容量）
+    const ramPool = PC_PARTS.ram.filter(r => r.gen === sel.cpu.ramGen && r.size === ramSizeFor(budget, opts.usage));
+    const ssdPool = PC_PARTS.ssd.filter(s => s.cap === ssdCapFor(budget, opts.usage));
+    sel.ram = pickNearest(ramPool, budget * w.ram, false);
+    sel.ssd = pickNearest(ssdPool, budget * w.ssd, false);
+
+    // 4) 机箱 / 电源 / 散热
+    const casePool = PC_PARTS.case.filter(c => formOk(c.form, opts.form) && (opts.form !== 'itx' || c.form === 'itx'));
+    sel.case = pickNearest(casePool, budget * w.case, false);
+    const need = (sel.cpu.tdp + sel.gpu.tdp) * 1.5;
+    const psuPool = PC_PARTS.psu.filter(p => p.watt >= need);
+    sel.psu = pickNearest(psuPool, budget * w.psu, false);
+    sel.cooler = pickCooler(PC_PARTS.cooler, sel.cpu, sel.case, budget * w.cooler, preset.key);
+
+    if (CATS.some(c => !sel[c])) return null;
+
+    // 5) 升 / 降级修正，使总价贴近预算
+    let total = totalOf(sel);
+    if (total > budget) { downgradePass(sel, budget, opts); total = totalOf(sel); }
+    if (total <= budget) { upgradePass(sel, budget, opts); total = totalOf(sel); }
+
+    // 6) 组装方案
+    const cfg = {
+      presetKey: preset.key,
+      name: preset.name,
+      tag: preset.tag,
+      parts: sel,
+      total,
+      budget,
+      over: total > budget,
+      diff: budget - total,
+    };
+    const pc = buildProsCons(cfg, opts);
+    cfg.pros = pc.pros;
+    cfg.cons = pc.cons;
+    return cfg;
+  }
+
+  /* ---------- 对外主入口 ---------- */
+  function generateConfigs(budget, opts) {
+    opts = opts || {};
+    const brand = opts.cpuBrand === 'intel' ? 'intel' : 'amd';
+    const form = opts.form === 'itx' ? 'itx' : opts.form === 'atx' ? 'atx' : 'matx';
+    const usage = ['game', 'office', 'prod'].includes(opts.usage) ? opts.usage : 'game';
+    budget = Math.max(1000, Math.round(Number(budget) || 6000));
+
+    /* 预算下限检查：该品牌 + 板型下最便宜的可行配置 */
+    const minCost = cheapestBuild(budget, { cpuBrand: brand, form, usage });
+    if (budget < minCost) {
+      return { error: true, minCost, configs: [] };
+    }
+
+    const configs = [];
+    for (const preset of PRESETS) {
+      const cfg = buildConfig(budget, { cpuBrand: brand, form, usage, budget }, preset);
+      if (cfg) configs.push(cfg);
+    }
+
+    /* 推荐指数需要三套方案横向比较性价比 */
+    const bestRatio = Math.max(...configs.map(c => (c.parts.cpu.perf * PERF_W[usage].cpu + c.parts.gpu.perf * PERF_W[usage].gpu) / c.total));
+    for (const cfg of configs) {
+      const sc = computeScore(cfg, { cpuBrand: brand, form, usage, budget }, bestRatio);
+      cfg.score = sc.score; cfg.stars = sc.stars; cfg.level = sc.level;
+    }
+    return { error: false, configs };
+  }
+
+  /* 最便宜可行配置总价（用于预算下限提示） */
+  function cheapestBuild(budget, opts) {
+    const cheapest = (pool) => (pool.length ? pool.reduce((a, b) => (a.price <= b.price ? a : b)) : null);
+    const cpu = cheapest(PC_PARTS.cpu.filter(c => c.brand === opts.cpuBrand));
+    const mb = cheapest(PC_PARTS.mb.filter(m => m.socket === cpu.socket && m.ramGen === cpu.ramGen && formOk(m.form, opts.form)));
+    const gpu = cheapest(PC_PARTS.gpu);
+    const ram = cheapest(PC_PARTS.ram.filter(r => r.gen === cpu.ramGen));
+    const ssd = cheapest(PC_PARTS.ssd);
+    const psu = cheapest(PC_PARTS.psu.filter(p => p.watt >= (cpu.tdp + gpu.tdp) * 1.5));
+    const caze = cheapest(PC_PARTS.case.filter(c => formOk(c.form, opts.form) && (opts.form !== 'itx' || c.form === 'itx')));
+    const cooler = cheapest(PC_PARTS.cooler.filter(co => co.tdpCap >= cpu.tdp * 1.2 && (!caze.coolers || caze.coolers.includes(co.type))));
+    const list = [cpu, mb, gpu, ram, ssd, psu, caze, cooler];
+    if (list.some(x => !x)) return Infinity; // 该组合缺少可用配件
+    return cpu.price + mb.price + gpu.price + ram.price + ssd.price + psu.price + caze.price + cooler.price;
+  }
+
+  return { generateConfigs, computeScore, PRESETS, CATS, CAT_ICON, _debug: { buildConfig, downgradePass, upgradePass, totalOf } };
+})();
+
+/* ===== app.js ===== */
+/* ============================================================
+ * 装机大师 —— UI 层：控制面板、方案渲染、价格编辑、复制配置单
+ * ============================================================ */
+(function () {
+  'use strict';
+
+  const $ = (s) => document.querySelector(s);
+
+  const state = { budget: 6000, brand: 'amd', form: 'matx', usage: 'game' };
+  const BUDGET_CHIPS = [4500, 5000, 6000, 8000, 10000, 15000, 20000, 30000];
+
+  /* ---------- 工具 ---------- */
+  const fmt = (n) => '¥' + Number(n).toLocaleString('zh-CN');
+
+  function jdUrl(part) {
+    return 'https://search.jd.com/Search?keyword=' + encodeURIComponent(part.link);
+  }
+
+  function starsHtml(stars) {
+    const full = Math.floor(stars);
+    const half = stars - full >= 0.5;
+    let s = '';
+    for (let i = 0; i < full; i++) s += '★';
+    if (half) s += '½';
+    for (let i = 0; i < 5 - full - (half ? 1 : 0); i++) s += '☆';
+    return s;
+  }
+
+  function toast(msg) {
+    const el = $('#toast');
+    el.textContent = msg;
+    el.classList.remove('hidden');
+    clearTimeout(el._t);
+    el._t = setTimeout(() => el.classList.add('hidden'), 1800);
+  }
+
+  /* ---------- 控制面板初始化 ---------- */
+  function initControls() {
+    const chipsBox = $('#budgetChips');
+    BUDGET_CHIPS.forEach(v => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = v >= 10000 ? (v / 10000) + '万' : v;
+      b.dataset.v = v;
+      b.addEventListener('click', () => {
+        state.budget = v;
+        syncBudgetUI();
+        render();
+      });
+      chipsBox.appendChild(b);
+    });
+
+    const budgetInput = $('#budget');
+    const rangeInput = $('#budgetRange');
+    budgetInput.addEventListener('input', () => {
+      const v = Math.max(1000, Math.round(Number(budgetInput.value) || 0));
+      state.budget = v; rangeInput.value = Math.min(30000, Math.max(4000, v));
+      syncBudgetUI(); render();
+    });
+    rangeInput.addEventListener('input', () => {
+      state.budget = Number(rangeInput.value);
+      syncBudgetUI(); render();
+    });
+
+    wireSeg('#brandSeg', 'brand');
+    wireSeg('#formSeg', 'form');
+    wireSeg('#usageSeg', 'usage');
+    syncBudgetUI();
+  }
+
+  function wireSeg(sel, key) {
+    const box = $(sel);
+    box.querySelectorAll('button').forEach(b => {
+      b.addEventListener('click', () => {
+        state[key] = b.dataset.v;
+        box.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+        render();
+      });
+    });
+  }
+
+  function syncBudgetUI() {
+    $('#budget').value = state.budget;
+    $('#budgetRange').value = Math.min(30000, Math.max(4000, state.budget));
+    document.querySelectorAll('#budgetChips button').forEach(b => {
+      b.classList.toggle('on', Number(b.dataset.v) === state.budget);
+    });
+  }
+
+  /* ---------- 渲染 ---------- */
+  function render() {
+    const results = $('#results');
+    const msg = $('#msg');
+
+    const res = Engine.generateConfigs(state.budget, {
+      cpuBrand: state.brand, form: state.form, usage: state.usage,
+    });
+
+    if (res.error) {
+      msg.classList.remove('hidden');
+      msg.innerHTML = '⚠️ 当前条件（' + brandName() + ' · ' + formName() + '）下最低约需 <b>' + fmt(res.minCost) +
+        '</b> 才能配出合格的 NVIDIA 独显主机，建议把预算提高到 <b>' + fmt(Math.ceil(res.minCost / 500) * 500) + '</b> 以上，或切换更大的机箱规格。';
+      results.innerHTML = '';
+      return;
+    }
+
+    msg.classList.add('hidden');
+    results.innerHTML = '';
+    res.configs.forEach(cfg => results.appendChild(cardDom(cfg)));
+  }
+
+  function brandName() { return state.brand === 'amd' ? 'AMD' : 'Intel'; }
+  function formName() { return state.form.toUpperCase(); }
+
+  /* 生成一张方案卡片 DOM */
+  function cardDom(cfg) {
+    const card = document.createElement('article');
+    card.className = 'card';
+    card.dataset.preset = cfg.presetKey;
+
+    /* 头部：方案名 + 推荐指数 */
+    const head = document.createElement('div');
+    head.className = 'card-head';
+    const levelCls = cfg.score >= 78 ? '' : cfg.score >= 58 ? 'mid' : 'low';
+    head.innerHTML =
+      '<div><div class="card-name">' + esc(cfg.name) + '</div>' +
+      '<div class="card-tag">' + esc(cfg.tag) + '</div></div>' +
+      '<div class="score-box"><div class="stars">' + starsHtml(cfg.stars) + '</div>' +
+      '<div class="score-line">推荐指数 <b>' + cfg.score + '</b> / 100</div>' +
+      '<span class="level-badge ' + levelCls + '">' + esc(cfg.level) + '</span></div>';
+    card.appendChild(head);
+
+    /* 配件清单 */
+    const partsBox = document.createElement('div');
+    partsBox.className = 'parts';
+    Engine.CATS.forEach(cat => {
+      const part = cfg.parts[cat];
+      if (!part) return;
+      const row = document.createElement('div');
+      row.className = 'part';
+      row.innerHTML =
+        '<div class="pcat">' + Engine.CAT_ICON[cat] + '</div>' +
+        '<div class="pinfo"><div class="pname">' + esc(part.name) + '</div>' +
+        '<div class="pnote">' + esc(part.note || '') + '</div></div>';
+      const price = document.createElement('div');
+      price.className = 'pprice';
+      price.textContent = fmt(part.price);
+      const link = document.createElement('a');
+      link.className = 'jlink';
+      link.href = jdUrl(part);
+      link.target = '_blank';
+      link.rel = 'noopener';
+      link.textContent = '京东';
+      row.appendChild(price);
+      row.appendChild(link);
+      partsBox.appendChild(row);
+    });
+    card.appendChild(partsBox);
+
+    /* 合计 */
+    const totals = document.createElement('div');
+    totals.className = 'totals';
+    card.appendChild(totals);
+
+    /* 优缺点 */
+    const pc = document.createElement('div');
+    pc.className = 'pros-cons';
+    const prosHtml = cfg.pros.map(t => '<li>' + esc(t) + '</li>').join('');
+    const consHtml = cfg.cons.map(t => '<li>' + esc(t) + '</li>').join('');
+    pc.innerHTML =
+      '<div class="pc-title good">✅ 优点</div><ul class="pc-list good">' + (prosHtml || '<li>—</li>') + '</ul>' +
+      '<div class="pc-title bad">⚠️ 缺点 / 注意</div><ul class="pc-list bad">' + (consHtml || '<li>—</li>') + '</ul>';
+    card.appendChild(pc);
+
+    /* 操作按钮 */
+    const actions = document.createElement('div');
+    actions.className = 'card-actions';
+    const copyBtn = document.createElement('button');
+    copyBtn.type = 'button';
+    copyBtn.className = 'btn btn-copy';
+    copyBtn.textContent = '📋 复制配置单';
+    copyBtn.addEventListener('click', () => copyConfig(cfg));
+    const jdBtn = document.createElement('a');
+    jdBtn.className = 'btn btn-jd';
+    jdBtn.href = 'https://search.jd.com/Search?keyword=' + encodeURIComponent('装机 ' + cfg.parts.cpu.name + ' ' + cfg.parts.gpu.name);
+    jdBtn.target = '_blank';
+    jdBtn.rel = 'noopener';
+    jdBtn.textContent = '🔍 京东搜整机比价';
+    actions.appendChild(copyBtn);
+    actions.appendChild(jdBtn);
+    card.appendChild(actions);
+
+    fillTotals(card, cfg);
+    return card;
+  }
+
+  /* 渲染合计行（价格只读，展示引擎算好的结果） */
+  function fillTotals(card, cfg) {
+    const totals = card.querySelector('.totals');
+    totals.innerHTML =
+      '<div class="t-left">合计 <b>' + fmt(cfg.total) + '</b>' +
+      '<span style="color:var(--text-dim);font-size:12px"> / 预算 ' + fmt(cfg.budget) + '</span></div>' +
+      '<div class="t-right">' + (cfg.over
+        ? '<span class="over">超预算 ' + fmt(-cfg.diff) + '</span>'
+        : '<span class="remain">剩余 ' + fmt(cfg.diff) + '</span>') + '</div>';
+  }
+
+  /* ---------- 复制配置单 ---------- */
+  function copyConfig(cfg) {
+    const lines = [];
+    lines.push('【装机方案】' + cfg.name + '　推荐指数 ' + cfg.score + '/100（' + cfg.level + '）');
+    lines.push('预算 ' + fmt(cfg.budget) + '，合计 ' + fmt(cfg.total) + (cfg.over ? '（超预算' + fmt(-cfg.diff) + '）' : '（剩余' + fmt(cfg.diff) + '）'));
+    lines.push('');
+    Engine.CATS.forEach(cat => {
+      const p = cfg.parts[cat];
+      if (p) lines.push(Engine.CAT_ICON[cat] + '　' + p.name + '　' + fmt(p.price));
+    });
+    lines.push('');
+    lines.push('✅ 优点：');
+    cfg.pros.forEach(t => lines.push('  · ' + t));
+    lines.push('⚠️ 缺点 / 注意：');
+    cfg.cons.forEach(t => lines.push('  · ' + t));
+    lines.push('');
+    lines.push('价格参考：京东/天猫 ' + DATA_META.updated + ' 行情，实际以电商实时价为准。');
+
+    const text = lines.join('\n');
+    const done = () => toast('✅ 配置单已复制，去粘贴给朋友或店铺吧');
+
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
+    } else {
+      fallbackCopy(text, done);
+    }
+  }
+
+  function fallbackCopy(text, done) {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); done(); } catch (e) { toast('复制失败，请手动复制'); }
+    document.body.removeChild(ta);
+  }
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, c => (
+      { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
+    ));
+  }
+
+  /* ---------- 启动 ---------- */
+  document.addEventListener('DOMContentLoaded', () => {
+    $('#dataDate').textContent = DATA_META.updated;
+    initControls();
+    render();
+  });
+})();
+
+</script>
+</body>
+</html>
